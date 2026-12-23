@@ -1,6 +1,6 @@
 # Architecture and API
 
-**Last verified:** 2026-10-13 · v1.3.0
+**Last verified:** 2026-12-23 · v1.3.1
 
 ## One numeric field as the whole contract
 
@@ -49,24 +49,25 @@ heap itself uses.
 
 **Time.** Every swap also writes the new positions of both elements into the
 map, so every rebalance does more work than in the same heap without it. The
-extra work is constant per swap, so it changes no operation's bound. `pop`
+extra work is constant per swap, so every rebalance keeps its bound. `pop`
 updates the map as well, without reading from it, and `add` reads it once, to
-ignore an element the heap already holds.
+ignore an element the heap already holds. `clear` deletes every element's entry,
+which makes it linear.
 
 **What it provides.** `remove`, `increase` and `decrease` start from an element,
 not from the top, and the map is what lets them find it in `O(1)`. Without it,
 the heap has to scan the array for the element, an `O(n)` step ahead of the
-`O(log n)` rebalance. An array kept sorted by `splice` has no rebalance, but
-shifts every element after the new position, which is also `O(n)`. The gap
-between `O(n)` and `O(log n)` widens as the heap grows, so the larger the heap,
-the longer the scan the map avoids.
+`O(log n)` rebalance. An array kept sorted has no rebalance, but has to close
+the gap the element leaves and open one where it goes, which is also `O(n)`. The
+gap between `O(n)` and `O(log n)` widens as the heap grows, so the larger the
+heap, the longer the scan the map avoids.
 
 ## Two layers
 
-`src/` divides into `core/` and `classes/`. The division is a method, not a
-convention: `core/` is written as small independent functions over plain arrays,
-each with behaviour and cost that can be checked in the function itself. The
-classes and the generics sit on top of that layer rather than inside it.
+`src/` divides into `core/` and `classes/`. The `core/` layer is written as
+small independent functions over plain arrays, each with behaviour and cost that
+can be checked in the function itself. The classes sit on top of that layer
+rather than inside it.
 
 ```
 src/
@@ -84,9 +85,10 @@ src/
 
 The `classes/` layer contains no algorithm. `MinHeap.pop` is
 `return minHeap.pop(this.#heap)`, and every method but `forEach` follows the
-same pattern. What the layer adds is the generic parameter that carries your
-element type through the API, the `Symbol.iterator` implementation, `forEach`,
-and method-call syntax for code that prefers it.
+same pattern. What the layer adds is a generic parameter that names the element
+type itself (`MinHeap<Task>`, where the functions take `IHeapArray<Task>`), the
+`Symbol.iterator` implementation, `forEach`, and method-call syntax for code
+that prefers it.
 
 The two layers do not mix on one heap. A `MinHeap` keeps its array in a `#heap`
 private field and is not itself an `IHeapArray`, so the core functions cannot be
@@ -131,12 +133,13 @@ minus `create`, which the constructor replaces, plus `forEach` and
 | `create(initialNodes)` | `O(n)`                      |
 
 `add`, `pop` and `remove` are amortized: their time averages `O(log n)` over a
-sequence of calls, but a single call can take `O(n)`. Each makes at most
-`log n` swaps. The array and the index map, though, reallocate their storage
-as the heap grows, and, in V8, the index map does so as it shrinks as well,
-copying every entry in that one call. The sizes at which that happens are
-spaced geometrically, so the copying adds constant time to each call on
-average.
+sequence of calls, but a single call can take `O(n)`. Each makes `O(log n)`
+swaps: in a `MinHeap`, adding a new smallest key reaches that bound by climbing
+from the last position to the root. The array and the index map, though,
+reallocate their storage as the heap grows, and, in V8, the index map does so as
+it shrinks as well, copying every entry in that one call. The sizes at which
+that happens are spaced geometrically, so the copying adds constant time to each
+call on average.
 
 `create` without `initialNodes` returns an empty heap in `O(1)`. With
 `initialNodes`, it builds the heap in `O(n)` using Floyd's bottom-up heapify:
@@ -151,7 +154,8 @@ array is truncated.
 `remove` pops the element directly when it is the last one. Otherwise it locates
 the element through the index map in `O(1)`, swaps it with the last element and
 pops it. The element moved into its place is then heapified in both directions,
-but at most one of the two calls moves anything, so the cost stays `O(log n)`.
+at one swap per level at most, so the cost stays `O(log n)`. At most one of the
+two calls moves anything.
 
 `entries` and `keys` are generators. Calling one costs `O(1)`, and the `O(n)` is
 paid as it is drained. Both walk the underlying array without copying it, and
@@ -213,27 +217,29 @@ console.log(queue.has(build), queue.pop()?.id, queue.has(build)); // true test t
 ```
 
 **Implement `AbstractHeap<N>`** when the storage or the ordering is your own — a
-d-ary heap, a heap over a comparator instead of a numeric key, or one backed by
-a typed array. It requires `size`, `[Symbol.iterator]`, `add`, `clear`,
+d-ary heap, a heap whose comparator looks at more than `key`, or one backed by a
+typed array. The elements still need a numeric `key`, since `N` extends
+`IHeapNode`. The class requires `size`, `[Symbol.iterator]`, `add`, `clear`,
 `decrease`, `entries`, `forEach`, `increase`, `keys`, `peek`, `pop` and
 `remove`, and it constrains nothing about how they are implemented.
 `[Symbol.iterator]`, `entries` and `keys` declare `reversed` as optional, so
 `for...of`, which never passes it, type-checks against the abstract class as
 well as against the concrete ones.
 
-The third route is the lightest: the core functions accept anything satisfying
-`IHeapArray<N>`, so a structure that is an array with an `indices` map can be
-passed to them without inheriting from anything, as long as it is already a
-valid heap and `indices` holds each element's position.
+**Pass your own array to the core functions** when a class is more than you
+need. They accept anything satisfying `IHeapArray<N>`, so a structure that is an
+array with an `indices` map can be passed to them without inheriting from
+anything, as long as it is already a valid heap and `indices` holds each
+element's position.
 
 ## Tooling
 
 TypeScript 5.9 in `strict` mode with `exactOptionalPropertyTypes` and
 `noUncheckedIndexedAccess`. Rollup runs four times: the ES build, the CommonJS
 build, and a declaration tree for each of them. All four run with
-`preserveModules`, so the output mirrors `src/` file for file, and all four
-label their output by extension — `.mjs` and `.d.mts` on the ES side, `.cjs` and
-`.d.cts` on the CommonJS side.
+`preserveModules`, so the output keeps the layout of `src/`, without the files
+left with nothing to emit, and all four label their output by extension — `.mjs`
+and `.d.mts` on the ES side, `.cjs` and `.d.cts` on the CommonJS side.
 
 Two scripts check the result. `check-declared-paths` verifies that every path
 declared in `package.json` exists, and that each entry point carries the

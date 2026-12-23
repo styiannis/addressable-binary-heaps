@@ -3,7 +3,7 @@
 Behaviour that surprises readers of the API, how a failed call is reported, and
 the questions the package shape raises.
 
-**Last verified:** 2026-10-13 · v1.3.0
+**Last verified:** 2026-12-23 · v1.3.1
 
 ## Behaviour
 
@@ -190,9 +190,10 @@ for (let t = jobs.pop(); t; t = jobs.pop()) {
 console.log(sorted); // [ 1, 3, 5, 8 ]
 ```
 
-### Can I add, pop or remove while iterating?
+### Can I change the heap while iterating?
 
-No. The iterator walks the array by index.
+No. The iterator walks the array by index, and changing the heap can move
+elements to other indices.
 
 `add` places the new element at the end of the array and heapifies it up. Each
 step up swaps the new element with its parent. The new element moves to a lower
@@ -261,6 +262,9 @@ console.log([...q5.keys()]); // [ 3, 5, 8 ]
 ```
 
 `t3` is never visited even though it is still in the heap.
+
+`increase` and `decrease` move elements too, so a loop that calls them can visit
+one element twice and skip another.
 
 Collect first and mutate afterwards — `[...heap]` gives you a snapshot to
 iterate safely.
@@ -337,9 +341,15 @@ console.log([q8.pop()?.id, q8.pop()?.id, q8.pop()?.id, q8.pop()?.id]);
 // [ 'p', 'q', 'r', 's' ]
 ```
 
-_Note:_ The factor `1e6` is a limit: with integer priorities, the order is
-preserved for the first million insertions, after which the counter can push a
-key past those of the next priority.
+In a `MaxHeap`, subtract the counter instead of adding it.
+
+_Note:_ The factor `1e6` sets two limits, both for integer priorities:
+
+- **Insertions:** the order is preserved for the first million, after which the
+  counter can push a key past those of the next priority.
+- **Priorities:** any between -9 billion and 9 billion is safe. Further out, the
+  key can exceed the safe integer range, where rounding can give several
+  elements the same key. A `Date.now()` timestamp is already too large.
 
 ### What happens with `Infinity` keys?
 
@@ -391,10 +401,9 @@ text, return `false` for every comparison, or throw, as a `Symbol` key does.
 
 `NaN` is a `number`, so TypeScript accepts it, and every comparison with it
 returns `false`. The heap stops moving an element when a comparison shows it is
-in place, and with `NaN` none ever does. A `NaN` element therefore moves
-whenever it is compared: `add` takes it to the root, and each later `add` that
-climbs past it pushes it a level down. Where it sits depends on the sequence of
-calls, not on its key.
+in place, and with `NaN` none ever does: `add` takes a `NaN` element to the
+root, and each later `add` that climbs past it pushes it a level down. Where it
+sits depends on the sequence of calls, not on its key.
 
 `increase` and `decrease` cannot repair it. Any amount added to `NaN` gives
 `NaN`, so both return `false` and leave the element where it is. Keep keys to
@@ -447,9 +456,9 @@ and [a `NaN` key](#what-happens-with-a-nan-key-or-one-that-is-not-a-number).
 
 ### Does it work in the browser?
 
-Yes. `src/` references no platform API — no `process`, no `document`, no
-`Buffer`, no timers — so the built modules run unmodified in browsers, Node,
-Bun, workers and edge runtimes. There is nothing to polyfill.
+Yes. The library references no platform API — no `process`, no `document`, no
+`Buffer`, no timers — so the built modules run unmodified in any browser that
+supports ES2022, and in Node, Bun, workers and edge runtimes.
 
 ### ESM or CommonJS?
 
@@ -473,14 +482,16 @@ Those are the only subpaths. `MinHeap`, `MaxHeap`, `AbstractHeap` and the
 types `IHeapNode` and `IHeapArray` are available from the package root.
 
 TypeScript resolves the subpaths only when `moduleResolution` is `node16`,
-`nodenext` or `bundler`. If your configuration uses `node10`, which is what
-`module: commonjs` selects by default, import from the package root instead.
+`nodenext` or `bundler`. If your configuration uses `node10`, which
+`module: commonjs` selects by default up to TypeScript 5.9, import from the
+package root instead.
 
 ### Will unused parts be dropped from my bundle?
 
-The package declares `"sideEffects": false` and ships an ES build that keeps one
-module per source file, so a bundler that performs tree-shaking removes what you
-do not import. Importing `MinHeap` alone does not pull in the max-heap module.
+The package declares `"sideEffects": false` and ships an ES build that keeps the
+source modules separate, so a bundler that performs tree-shaking removes what
+you do not import. Importing `MinHeap` alone does not pull in the max-heap
+module.
 
 ### What does it depend on at runtime?
 

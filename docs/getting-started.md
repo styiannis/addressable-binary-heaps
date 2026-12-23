@@ -3,7 +3,7 @@
 From an empty project to a priority queue you can add to, take from, reorder
 while it is full, and cancel out of.
 
-**Last verified:** 2026-10-13 · v1.3.0 · Node ≥ 18.12
+**Last verified:** 2026-12-23 · v1.3.1 · Node ≥ 18.12
 
 ## Install
 
@@ -276,8 +276,8 @@ set of functions with the comparison reversed.
 
 ## What this page did not cover
 
-[faq.md](faq.md) covers the behaviour this page has not reached — what
-happens when you write `key` yourself, when the same object is added twice, and
-which module system resolves to which build.
-[architecture-and-api.md](architecture-and-api.md) explains what the index map
+[The FAQ](faq.md) covers the behaviour this page has not reached — what happens
+when you write `key` yourself, when the same object is added twice, and which
+module system resolves to which build.
+[Architecture and API](architecture-and-api.md) explains what the index map
 costs, in memory and in time, and what the abstract class is for.

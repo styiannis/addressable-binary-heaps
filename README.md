@@ -15,9 +15,9 @@ on.
 npm install addressable-binary-heaps
 ```
 
-`yarn add` and `pnpm add` work the same way. The package requires Node 18.12 or
-later, and ships an ES build and a CommonJS build with type definitions for
-each.
+`yarn add` and `pnpm add` work the same way. The package has no runtime
+dependencies, requires Node 18.12 or later, and ships an ES build and a CommonJS
+build with type definitions for each.
 
 ## Your object is the element
 
@@ -28,10 +28,13 @@ numeric `key` is an element, and `key` is the priority the heap orders by:
 import { MinHeap } from 'addressable-binary-heaps';
 
 class Task {
-  constructor(
-    public readonly id: string,
-    public key: number
-  ) {}
+  readonly id: string;
+  key: number;
+
+  constructor(id: string, key: number) {
+    this.id = id;
+    this.key = key;
+  }
 }
 
 const compile = new Task('compile', 3);
@@ -60,8 +63,10 @@ console.log(queue.pop()?.id, queue.pop()?.id, queue.pop()?.id); // deploy test c
 ## Reaching an element that is already in the heap
 
 `increase` and `decrease` take the element rather than a position, adjust `key`,
-and move the element up or down to wherever its new key places it. `MaxHeap` is
-the same structure with the comparison reversed:
+and move the element up or down to wherever its new key places it. Change the
+`key` of an element in the heap only through them: the heap does not notice a
+direct assignment, and elements can then come out in the wrong order. `MaxHeap`
+is the same structure with the comparison reversed:
 
 ```typescript
 import { MaxHeap } from 'addressable-binary-heaps';
@@ -93,9 +98,9 @@ console.log(alerts.pop()?.name, alerts.pop()?.name); // disk network
 Neither operation searches for the element: the heap keeps an index map, from
 each element to its position, and updates it on every move. A heap without that
 map has to scan its array before it can act on a given element, and an array
-kept sorted has to shift everything past the position that changed. The gap
-between those two and this heap grows with the size of the structure.
-[The architecture write-up](https://github.com/styiannis/addressable-binary-heaps/blob/main/docs/architecture-and-api.md#what-the-addressing-costs)
+kept sorted has to shift every element between the old position and the new one.
+The gap between those two and this heap grows with the size of the structure.
+[The architecture write-up](https://github.com/styiannis/addressable-binary-heaps/blob/v1.3.1/docs/architecture-and-api.md#what-the-addressing-costs)
 compares all three, and gives what the map itself costs.
 
 ## The same heaps as plain functions
@@ -151,8 +156,8 @@ import {
 } from 'addressable-binary-heaps';
 ```
 
-Each core module is additionally published under its own subpath, for code that
-uses one ordering and should carry nothing of the other:
+`minHeap` and `maxHeap` are each also published under their own subpath, for code
+that uses one ordering and should carry nothing of the other:
 
 ```typescript
 import * as minHeap from 'addressable-binary-heaps/min-heap';
@@ -169,10 +174,9 @@ or `bundler`; under `node10`, import from the root.
 
 ## API
 
-`MinHeap<N>` and `MaxHeap<N>` expose the same members. Both extend
-`AbstractHeap<N>`, which is exported so that a structure of your own can stand
-in for either. Every member but `forEach` and `[Symbol.iterator]` has a
-functional counterpart, shown here for `minHeap` and identical for `maxHeap`:
+`MinHeap<N>` and `MaxHeap<N>` expose the same members. Every member but `forEach`
+and `[Symbol.iterator]` has a functional counterpart, shown here for `minHeap`
+and identical for `maxHeap`:
 
 | Class member                   | Function                            | Time complexity             |
 | ------------------------------ | ----------------------------------- | --------------------------- |
@@ -202,19 +206,20 @@ already holds.
 ## When not to use it
 
 Addressing requires memory for every element held, and time whenever an element
-enters, moves or leaves. The cases below gain nothing from it.
+enters, moves or leaves. The cases below gain nothing from it, or are better
+served by something else.
 
-| If this describes the problem                      | Reach for                                                                                                                                                                                                                                                      |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Only `add` and `pop`; priorities never move        | a binary heap without addressing — the index map would be maintained, and read only to reject a repeated `add`                                                                                                                                                 |
-| The whole order, once, over a set already complete | `Array.prototype.sort`, which reaches the same order without a structure to maintain, in a shorter program                                                                                                                                                     |
-| Ordering by something other than a number          | a heap that takes a comparator — `key` is typed `number` and compared with `<`, `>`, `<=` and `>=`, and there is no comparator parameter                                                                                                                       |
-| Frequent membership tests                          | [a `Set` maintained beside the heap](https://github.com/styiannis/addressable-binary-heaps/blob/main/docs/architecture-and-api.md#extending) — there is no `has`, and a `false` from `remove`, `increase` or `decrease` is the only signal the class API gives |
-| One element queued in two structures at once       | a separate object per structure — `increase` and `decrease` write to `node.key`, and the other heap is never told it changed                                                                                                                                   |
+| If this describes the problem                      | Reach for                                                                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Only `add` and `pop`; priorities never move        | a binary heap without addressing — the index map would be maintained, and read only to reject a repeated `add`                                                     |
+| The whole order, once, over a set already complete | `Array.prototype.sort`, which gives the order in one call, without a structure to maintain                                                                         |
+| Ordering by something other than a number          | a heap that takes a comparator — `key` is typed `number` and compared with `<`, `>`, `<=` and `>=`, and there is no comparator parameter                           |
+| Frequent membership tests                          | [a `Set` maintained beside the heap](https://github.com/styiannis/addressable-binary-heaps/blob/v1.3.1/docs/architecture-and-api.md#extending) — there is no `has` |
+| One element queued in two heaps at once            | a separate object per heap — `increase` and `decrease` write to `node.key`, and the other heap is never told it changed                                            |
 
 ## Documentation
 
-- [Guides, the FAQ and the architecture write-up](https://github.com/styiannis/addressable-binary-heaps/tree/main/docs)
+- [Guides, the FAQ and the architecture write-up](https://github.com/styiannis/addressable-binary-heaps/tree/v1.3.1/docs)
   — getting a heap running, the behaviour that surprises people, and how the
   library is built, including what the addressing costs.
 - [The generated API reference](https://styiannis.github.io/addressable-binary-heaps/)
