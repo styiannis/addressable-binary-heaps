@@ -315,7 +315,7 @@ export function entries<H extends IHeapArray>(instance: H, reversed = false) {
  * @typeParam H - The type of min-heap array.
  * @param instance - The min-heap instance.
  * @param [reversed=false] - If `true`, the iterator will traverse the heap in reverse order.
- * @returns An iterator yielding heap elements in the specified order.
+ * @returns An iterator yielding heap element keys in the specified order.
  */
 export function keys<H extends IHeapArray>(instance: H, reversed = false) {
   return heap.keys(instance, reversed);

@@ -223,7 +223,8 @@ well as against the concrete ones.
 
 The third route is the lightest: the core functions accept anything satisfying
 `IHeapArray<N>`, so a structure that is an array with an `indices` map can be
-passed to them without inheriting from anything.
+passed to them without inheriting from anything, as long as it is already a
+valid heap and `indices` holds each element's position.
 
 ## Tooling
 

@@ -109,8 +109,8 @@ export abstract class AbstractHeap<N extends IHeapNode = IHeapNode> {
    * Returns the top element of the heap without removing it.
    * - For min-heaps, returns the minimum element.
    * - For max-heaps, returns the maximum element.
-   * 
-   @returns The top element or `undefined` if heap is empty.
+   *
+   * @returns The top element or `undefined` if heap is empty.
    */
   abstract peek(): N | undefined;
 
